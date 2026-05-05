@@ -1,0 +1,16 @@
+{
+  "name": "EcoTrack",
+  "short_name": "EcoTrack",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2563eb",
+  "description": "Gérez vos dépenses et économisez pour vos projets.",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/2933/2933116.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
