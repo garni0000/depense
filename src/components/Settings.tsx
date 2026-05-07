@@ -92,8 +92,9 @@ export default function Settings() {
             >
               <option value="EUR">Euro (€)</option>
               <option value="USD">Dollar ($)</option>
+              <option value="XOF">Franc CFA (F)</option>
+              <option value="CHF">Franc Suisse (F)</option>
               <option value="GBP">Livre (£)</option>
-              <option value="XOF">FCFA (XOF)</option>
             </select>
           </div>
 

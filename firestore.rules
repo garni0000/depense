@@ -1,16 +1,22 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // 0. Global Safety Net: Default Deny
     match /{document=**} {
       allow read, write: if false;
     }
 
+    // Phase 3: Primitives
     function isSignedIn() {
       return request.auth != null;
     }
 
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
     }
 
     function isValidId(id) {
@@ -25,7 +31,8 @@ service cloud.firestore {
       return resource.data;
     }
 
-    // User Profile Validation
+    // --- Validation Helpers (Schema Only) ---
+
     function isValidUserProfile(data) {
       return data.keys().hasAll(['userId', 'monthlyBudget', 'currency', 'updatedAt']) &&
              data.keys().size() == 4 &&
@@ -33,62 +40,74 @@ service cloud.firestore {
              data.monthlyBudget is number &&
              data.monthlyBudget >= 0 &&
              data.currency is string &&
-             data.currency.size() <= 10 &&
-             data.updatedAt == request.time;
+             data.currency.size() <= 10;
     }
 
+    function isValidExpense(data) {
+      return data.keys().hasAll(['userId', 'amount', 'category', 'description', 'date', 'createdAt']) &&
+             data.keys().size() == 6 &&
+             data.userId == request.auth.uid &&
+             data.amount is number &&
+             data.amount > 0 &&
+             data.category is string &&
+             data.category.size() <= 100 &&
+             data.description is string &&
+             data.description.size() <= 200 &&
+             data.date is string;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll(['userId', 'name', 'targetAmount', 'currentAmount', 'deadline', 'createdAt']) &&
+             data.keys().size() == 6 &&
+             data.userId == request.auth.uid &&
+             data.name is string &&
+             data.name.size() <= 100 &&
+             data.targetAmount is number &&
+             data.targetAmount > 0 &&
+             data.currentAmount is number &&
+             data.currentAmount >= 0 &&
+             data.deadline is string;
+    }
+
+    // --- Collection Routes ---
+
     match /users/{userId} {
-      allow get: if isOwner(userId);
-      allow create: if isOwner(userId) && isValidUserProfile(incoming());
-      allow update: if isOwner(userId) && isValidUserProfile(incoming()) &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['monthlyBudget', 'currency', 'updatedAt']);
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow create: if isOwner(userId) && isVerified() && isValidUserProfile(incoming()) && 
+                       incoming().updatedAt == request.time && isValidId(userId);
+      allow update: if isOwner(userId) && isVerified() && isValidUserProfile(incoming()) &&
+                       incoming().updatedAt == request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['monthlyBudget', 'currency', 'updatedAt']) && 
+                       isValidId(userId);
 
       match /expenses/{expenseId} {
-        function isValidExpense(data) {
-          return data.keys().hasAll(['userId', 'amount', 'category', 'description', 'date', 'createdAt']) &&
-                 data.keys().size() == 6 &&
-                 data.userId == request.auth.uid &&
-                 data.amount is number &&
-                 data.amount > 0 &&
-                 data.category is string &&
-                 data.category.size() <= 50 &&
-                 data.description is string &&
-                 data.description.size() <= 200 &&
-                 data.date is string &&
-                 data.createdAt == request.time;
-        }
-
         allow list: if isOwner(userId);
-        allow get: if isOwner(userId);
-        allow create: if isOwner(userId) && isValidExpense(incoming()) && isValidId(expenseId);
-        allow update: if isOwner(userId) && isValidExpense(incoming()) &&
+        allow get: if isOwner(userId) && isValidId(expenseId);
+        allow create: if isOwner(userId) && isVerified() && isValidExpense(incoming()) && isValidId(expenseId) &&
+                         incoming().createdAt == request.time;
+        // No update logic in app for expenses, but allowing for robustness if needed
+        allow update: if isOwner(userId) && isVerified() && isValidExpense(incoming()) &&
                          incoming().diff(existing()).affectedKeys().hasOnly(['amount', 'category', 'description', 'date']) &&
-                         incoming().createdAt == existing().createdAt;
-        allow delete: if isOwner(userId);
+                         incoming().createdAt == existing().createdAt &&
+                         isValidId(expenseId);
+        allow delete: if isOwner(userId) && isValidId(expenseId);
       }
 
       match /projects/{projectId} {
-        function isValidProject(data) {
-          return data.keys().hasAll(['userId', 'name', 'targetAmount', 'currentAmount', 'deadline', 'createdAt']) &&
-                 data.keys().size() == 6 &&
-                 data.userId == request.auth.uid &&
-                 data.name is string &&
-                 data.name.size() <= 100 &&
-                 data.targetAmount is number &&
-                 data.targetAmount > 0 &&
-                 data.currentAmount is number &&
-                 data.currentAmount >= 0 &&
-                 data.deadline is string &&
-                 data.createdAt == request.time;
-        }
-
         allow list: if isOwner(userId);
-        allow get: if isOwner(userId);
-        allow create: if isOwner(userId) && isValidProject(incoming()) && isValidId(projectId);
-        allow update: if isOwner(userId) && isValidProject(incoming()) &&
-                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'targetAmount', 'currentAmount', 'deadline']) &&
-                         incoming().createdAt == existing().createdAt;
-        allow delete: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(projectId);
+        allow create: if isOwner(userId) && isVerified() && isValidProject(incoming()) && 
+                         incoming().createdAt == request.time && isValidId(projectId);
+        allow update: if isOwner(userId) && isVerified() && isValidProject(incoming()) &&
+                         isValidId(projectId) &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           // Action: Update project details
+                           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'targetAmount', 'deadline']) ||
+                           // Action: Add savings / update amount
+                           incoming().diff(existing()).affectedKeys().hasOnly(['currentAmount'])
+                         );
+        allow delete: if isOwner(userId) && isValidId(projectId);
       }
     }
   }

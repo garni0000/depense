@@ -73,55 +73,73 @@ export default function Dashboard() {
   const COLORS = ['#3b82f6', '#f59e0b', '#10b981', '#ef4444', '#8b5cf6', '#6b7280'];
 
   return (
-    <div className="space-y-6 md:space-y-10 pb-4">
-      <header className="px-1 md:px-0">
-        <h2 className="text-2xl md:text-3xl font-light tracking-tight text-gray-900 italic">Bonjour, {user?.displayName?.split(' ')[0]}</h2>
-        <p className="text-gray-400 font-light mt-1 text-xs md:sm tracking-wide uppercase">Aperçu de vos finances ce mois-ci.</p>
+    <div className="space-y-8 md:space-y-12 pb-4">
+      <header className="px-2 md:px-0 flex justify-between items-end">
+        <div>
+          <h2 className="text-3xl md:text-4xl font-bold tracking-tight text-slate-900">Bonjour, {user?.displayName?.split(' ')[0]}</h2>
+          <p className="text-slate-400 font-medium mt-1 text-sm md:text-base">Voici l'état de vos finances.</p>
+        </div>
+        <div className="hidden md:block">
+           <div className="bg-white/50 backdrop-blur px-4 py-2 rounded-2xl border border-white/50 text-xs font-bold text-slate-400 uppercase tracking-widest">
+             Septembre 2024
+           </div>
+        </div>
       </header>
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <motion.div 
-          whileHover={{ y: -5 }}
-          className="bg-white p-6 md:p-8 rounded-[32px] md:rounded-[40px] shadow-sm border border-gray-50 text-center md:text-left"
+          whileHover={{ y: -4, scale: 1.01 }}
+          className="ios-card p-8 flex flex-col justify-between min-h-[160px]"
         >
-          <div className="flex items-center justify-center md:justify-start gap-3 mb-3 md:mb-4 text-blue-500 uppercase text-[10px] font-bold tracking-widest">
-            <Wallet size={14} /> Budget Mensuel
+          <div className="w-10 h-10 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center mb-4">
+            <Wallet size={20} />
           </div>
-          <p className="font-semibold text-2xl md:text-3xl text-gray-900 mb-1 leading-none">{formatCurrency(budget, profile?.currency || 'EUR')}</p>
-          <p className="text-[10px] md:text-xs text-gray-400 font-light">Défini dans vos paramètres</p>
+          <div>
+            <p className="text-[10px] text-slate-400 uppercase font-bold tracking-widest mb-1">Budget</p>
+            <p className="font-bold text-3xl text-slate-900">{formatCurrency(budget, profile?.currency || 'EUR')}</p>
+          </div>
         </motion.div>
 
         <motion.div 
-          whileHover={{ y: -5 }}
-          className="bg-white p-6 md:p-8 rounded-[32px] md:rounded-[40px] shadow-sm border border-gray-50 text-center md:text-left"
+          whileHover={{ y: -4, scale: 1.01 }}
+          className="ios-card p-8 flex flex-col justify-between min-h-[160px]"
         >
           <div className={cn(
-            "flex items-center justify-center md:justify-start gap-3 mb-3 md:mb-4 uppercase text-[10px] font-bold tracking-widest",
-            budgetUsage > 90 ? "text-red-500" : "text-orange-500"
+            "w-10 h-10 rounded-xl flex items-center justify-center mb-4",
+            budgetUsage > 90 ? "bg-red-50 text-red-600" : "bg-orange-50 text-orange-600"
           )}>
-            <PieChart size={14} /> Dépenses Actuelles
+            <PieChart size={20} />
           </div>
-          <p className="font-semibold text-2xl md:text-3xl text-gray-900 mb-1 leading-none">{formatCurrency(monthlyTotal, profile?.currency || 'EUR')}</p>
-          <p className="text-[10px] md:text-xs text-gray-400 font-light">{budgetUsage.toFixed(1)}% du budget utilisé</p>
+          <div>
+            <p className="text-[10px] text-slate-400 uppercase font-bold tracking-widest mb-1">Dépenses</p>
+            <div className="flex items-end gap-2">
+              <p className="font-bold text-3xl text-slate-900">{formatCurrency(monthlyTotal, profile?.currency || 'EUR')}</p>
+              <span className={cn("text-xs font-bold mb-1.5", budgetUsage > 90 ? "text-red-500" : "text-orange-500")}>
+                {budgetUsage.toFixed(0)}%
+              </span>
+            </div>
+          </div>
         </motion.div>
 
         <motion.div 
-          whileHover={{ y: -5 }}
-          className="bg-gray-900 p-6 md:p-8 rounded-[32px] md:rounded-[40px] shadow-lg shadow-gray-200 text-center md:text-left"
+          whileHover={{ y: -4, scale: 1.01 }}
+          className="bg-slate-900 p-8 rounded-[40px] flex flex-col justify-between min-h-[160px] shadow-2xl shadow-slate-200"
         >
-          <div className="flex items-center justify-center md:justify-start gap-3 mb-3 md:mb-4 text-blue-400 uppercase text-[10px] font-bold tracking-widest">
-            <TrendingUp size={14} /> Reste à dépenser
+          <div className="w-10 h-10 bg-white/10 text-blue-400 rounded-xl flex items-center justify-center mb-4">
+            <TrendingUp size={20} />
           </div>
-          <p className="font-semibold text-2xl md:text-3xl text-white mb-1 leading-none">{formatCurrency(remaining, profile?.currency || 'EUR')}</p>
-          <p className="text-[10px] md:text-xs text-blue-200/50 font-light">Disponible ce mois-ci</p>
+          <div>
+            <p className="text-[10px] text-slate-400 uppercase font-bold tracking-widest mb-1">Disponible</p>
+            <p className="font-bold text-3xl text-white">{formatCurrency(remaining, profile?.currency || 'EUR')}</p>
+          </div>
         </motion.div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-10">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 md:gap-10">
         {/* Category Breakdown */}
-        <div className="bg-white p-6 md:p-10 rounded-[32px] md:rounded-[48px] shadow-sm border border-gray-50">
-          <h3 className="text-lg md:text-xl font-medium text-gray-900 mb-6 md:mb-8">Répartition par catégorie</h3>
+        <div className="ios-card p-8 md:p-10">
+          <h3 className="text-xl font-bold text-slate-900 mb-8">Répartition</h3>
           <div className="h-[250px] md:h-[300px] w-full">
             {categoryData.length > 0 ? (
                <ResponsiveContainer width="100%" height="100%">
@@ -130,11 +148,12 @@ export default function Dashboard() {
                    data={categoryData}
                    cx="50%"
                    cy="50%"
-                   innerRadius={60}
-                   outerRadius={90}
-                   paddingAngle={5}
+                   innerRadius={70}
+                   outerRadius={100}
+                   paddingAngle={8}
                    dataKey="value"
                    stroke="none"
+                   cornerRadius={8}
                  >
                    {categoryData.map((entry, index) => (
                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
@@ -142,63 +161,76 @@ export default function Dashboard() {
                  </Pie>
                  <Tooltip 
                   contentStyle={{ 
-                    borderRadius: '20px', 
+                    borderRadius: '24px', 
                     border: 'none', 
-                    boxShadow: '0 10px 30px rgba(0,0,0,0.05)',
-                    padding: '12px 20px'
+                    boxShadow: '0 20px 40px rgba(0,0,0,0.1)',
+                    padding: '16px 24px',
+                    fontFamily: 'inherit'
                   }} 
                  />
                </RePieChart>
              </ResponsiveContainer>
             ) : (
-              <div className="h-full flex items-center justify-center flex-col text-gray-300">
+              <div className="h-full flex items-center justify-center flex-col text-slate-300">
                 <PieChart size={40} className="mb-4 opacity-20" />
-                <p className="text-sm italic">Aucune donnée pour le graphique.</p>
+                <p className="text-sm italic">Aucune donnée ce mois-ci.</p>
               </div>
             )}
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3 mt-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4 mt-8">
             {categoryData.map((data, index) => (
-              <div key={data.name} className="flex items-center gap-3">
-                <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: COLORS[index % COLORS.length] }} />
-                <span className="text-xs text-gray-500 font-medium truncate">{data.name}</span>
-                <span className="text-xs text-gray-900 font-bold ml-auto">{formatCurrency(data.value, profile?.currency || 'EUR')}</span>
+              <div key={data.name} className="flex items-center justify-between p-3 rounded-2xl bg-slate-50">
+                <div className="flex items-center gap-3">
+                  <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: COLORS[index % COLORS.length] }} />
+                  <span className="text-xs text-slate-600 font-semibold truncate">{data.name}</span>
+                </div>
+                <span className="text-xs text-slate-900 font-bold">{formatCurrency(data.value, profile?.currency || 'EUR')}</span>
               </div>
             ))}
           </div>
         </div>
 
-        {/* Recent Activity & Alerts */}
-        <div className="space-y-6 md:space-y-8">
-           <div className="bg-white p-6 md:p-10 rounded-[32px] md:rounded-[48px] shadow-sm border border-gray-50 h-full flex flex-col">
-              <div className="flex items-center justify-between mb-6 md:mb-8">
-                <h3 className="text-lg md:text-xl font-medium text-gray-900">Dépenses récentes</h3>
-                <Link to="/expenses" className="text-blue-600 text-xs font-semibold hover:underline flex items-center gap-1">Voir tout <ArrowRight size={14} /></Link>
-              </div>
-              <div className="space-y-4 flex-1">
-                {expenses.map((exp) => (
-                  <div key={exp.id} className="flex items-center justify-between py-3 border-b border-gray-50 last:border-0 group">
-                    <div className="min-w-0 pr-4">
-                      <p className="text-sm font-medium text-gray-900 group-hover:text-blue-600 transition-colors truncate">{exp.description || exp.category}</p>
-                      <p className="text-[10px] text-gray-400 font-light italic">{exp.date}</p>
-                    </div>
-                    <p className="text-sm font-bold text-gray-900 whitespace-nowrap">{formatCurrency(exp.amount, profile?.currency || 'EUR')}</p>
+        {/* Recent Activity */}
+        <div className="ios-card p-8 md:p-10 flex flex-col h-full">
+          <div className="flex items-center justify-between mb-8">
+            <h3 className="text-xl font-bold text-slate-900">Activité</h3>
+            <Link to="/expenses" className="w-8 h-8 rounded-full bg-slate-50 flex items-center justify-center text-slate-400 hover:text-blue-600 transition-colors">
+              <ArrowRight size={16} />
+            </Link>
+          </div>
+          
+          <div className="space-y-4 flex-1">
+            {expenses.map((exp) => (
+              <div key={exp.id} className="flex items-center justify-between p-4 rounded-3xl hover:bg-slate-50 transition-all border border-transparent hover:border-slate-100">
+                <div className="flex items-center gap-4 min-w-0 pr-4">
+                  <div className="w-10 h-10 rounded-2xl bg-white shadow-sm flex items-center justify-center text-slate-400 shrink-0">
+                    <PieChart size={18} />
                   </div>
-                ))}
-                {expenses.length === 0 && (
-                  <p className="text-gray-400 text-sm font-light italic text-center py-10">Aucune dépense récente.</p>
-                )}
-              </div>
-
-              {budgetUsage > 80 && (
-                <div className="mt-6 bg-red-50 p-5 rounded-3xl flex items-center gap-4 text-red-600 border border-red-100">
-                  <AlertTriangle className="shrink-0" size={18} />
-                  <p className="text-[10px] md:text-xs font-medium leading-relaxed">
-                    Alerte budget : Vous avez utilisé plus de 80% de votre budget ce mois-ci.
-                  </p>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-slate-900 truncate">{exp.description || exp.category}</p>
+                    <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">{exp.date}</p>
+                  </div>
                 </div>
-              )}
-           </div>
+                <p className="text-sm font-black text-slate-900 whitespace-nowrap">{formatCurrency(exp.amount, profile?.currency || 'EUR')}</p>
+              </div>
+            ))}
+            {expenses.length === 0 && (
+              <div className="flex-1 flex flex-col items-center justify-center py-10 opacity-30">
+                <PieChart size={32} />
+                <p className="text-sm mt-2 italic font-medium">Tout est calme ici.</p>
+              </div>
+            )}
+          </div>
+
+          {budgetUsage > 80 && (
+            <div className="mt-8 bg-red-600 p-5 rounded-[24px] flex items-center justify-between text-white shadow-xl shadow-red-100">
+              <div className="flex items-center gap-3">
+                <AlertTriangle size={20} className="shrink-0" />
+                <p className="text-xs font-bold leading-tight">Attention au budget !</p>
+              </div>
+              <p className="text-[10px] font-black bg-white/20 px-2 py-1 rounded-lg uppercase">Alerte</p>
+            </div>
+          )}
         </div>
       </div>
     </div>
