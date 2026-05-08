@@ -14,6 +14,8 @@ export default function Dashboard() {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
+  const [monthlyTotal, setMonthlyTotal] = useState(0);
+  const [allExpenses, setAllExpenses] = useState<Expense[]>([]);
 
   useEffect(() => {
     if (!user) return;
@@ -51,9 +53,6 @@ export default function Dashboard() {
       projUnsubscribe();
     };
   }, [user]);
-
-  const [monthlyTotal, setMonthlyTotal] = useState(0);
-  const [allExpenses, setAllExpenses] = useState<Expense[]>([]);
 
   const budget = profile?.monthlyBudget || 0;
   const remaining = Math.max(budget - monthlyTotal, 0);

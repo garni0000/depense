@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appName: 'EcoTrack',
   webDir: 'dist',
   server: {
-    androidScheme: 'https'
+    androidScheme: 'capacitor'
   }
 };
 
