@@ -25,6 +25,23 @@ export interface Project {
   createdAt: any;
 }
 
+export interface AppNote {
+  id: string;
+  userId: string;
+  title: string;
+  content?: string;
+  type: 'note' | 'folder' | 'schema';
+  color?: string;
+  emoji?: string;
+  imageUrl?: string;
+  x?: number;
+  y?: number;
+  linkedNoteIds?: string[];
+  parentId?: string;
+  createdAt: any;
+  updatedAt: any;
+}
+
 export type Category = 'Logement' | 'Alimentation' | 'Transport' | 'Loisirs' | 'Santé' | 'Autre';
 
 export const CATEGORIES: Category[] = [

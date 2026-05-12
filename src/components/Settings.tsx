@@ -1,13 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useFirebase } from './FirebaseProvider';
-import { db, handleFirestoreError, OperationType } from '../lib/firebase';
-import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { motion } from 'motion/react';
 import { Save, AlertCircle } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { storage } from '../lib/storage';
 
 export default function Settings() {
-  const { user, profile } = useFirebase();
+  const { profile } = useFirebase();
   const [budget, setBudget] = useState(profile?.monthlyBudget || 0);
   const [currency, setCurrency] = useState(profile?.currency || 'EUR');
   const [loading, setLoading] = useState(false);
@@ -21,26 +20,29 @@ export default function Settings() {
     }
   }, [profile]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) return;
-
     setLoading(true);
     setError(null);
     setSuccess(false);
 
     try {
-      await setDoc(doc(db, 'users', user.uid), {
-        userId: user.uid,
+      const newProfile = {
+        userId: 'local-user',
         monthlyBudget: Number(budget),
         currency: currency,
-        updatedAt: serverTimestamp(),
-      }, { merge: true });
+        updatedAt: new Date().toISOString(),
+      };
+      
+      storage.setProfile(newProfile as any);
       setSuccess(true);
       setTimeout(() => setSuccess(false), 3000);
+      
+      // Force reload to update profile context everywhere
+      window.location.reload();
     } catch (err) {
       setError("Erreur lors de l'enregistrement des paramètres.");
-      handleFirestoreError(err, OperationType.WRITE, `users/${user.uid}`);
+      console.error(err);
     } finally {
       setLoading(false);
     }

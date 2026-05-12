@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Receipt, Target, Settings, LogOut, WifiOff } from 'lucide-react';
-import { logout } from '../lib/firebase';
+import { LayoutDashboard, Receipt, Target, Settings, LogOut, WifiOff, FileText, LayoutTemplate } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -26,6 +25,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     { name: 'Tableau de bord', path: '/', icon: LayoutDashboard },
     { name: 'Dépenses', path: '/expenses', icon: Receipt },
     { name: 'Projets', path: '/projects', icon: Target },
+    { name: 'Notes', path: '/notes', icon: FileText },
+    { name: 'Visuel Note', path: '/visual-notes', icon: LayoutTemplate },
     { name: 'Paramètres', path: '/settings', icon: Settings },
   ];
 
@@ -35,7 +36,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       <aside className="hidden md:flex w-64 bg-white border-r border-gray-100 flex-col p-6 sticky top-0 h-screen">
         <div className="mb-12">
           <div className="flex items-center justify-between">
-            <h1 className="text-xl font-bold tracking-tight text-slate-900">EcoTrack</h1>
+            <h1 className="text-xl font-bold tracking-tight text-slate-900">Visuel Note</h1>
             <AnimatePresence>
               {!isOnline && (
                 <motion.div
@@ -69,20 +70,12 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             </Link>
           ))}
         </nav>
-
-        <button
-          onClick={logout}
-          className="mt-auto flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium text-red-500 hover:bg-red-50 transition-all active:scale-[0.98]"
-        >
-          <LogOut size={18} />
-          Déconnexion
-        </button>
       </aside>
 
       {/* Mobile Top Header */}
       <header className="md:hidden glass p-4 sticky top-0 z-50 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">EcoTrack</h1>
+          <h1 className="text-xl font-bold text-slate-900 tracking-tight">Visuel Note</h1>
           <AnimatePresence>
             {!isOnline && (
               <motion.div
@@ -95,13 +88,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             )}
           </AnimatePresence>
         </div>
-        <button
-          onClick={logout}
-          className="w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center text-slate-400"
-          title="Déconnexion"
-        >
-          <LogOut size={20} />
-        </button>
       </header>
 
       {/* Main Content */}

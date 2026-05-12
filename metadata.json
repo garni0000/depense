@@ -1,6 +1,6 @@
 {
-  "name": "EcoTrack",
-  "description": "Gérez vos dépenses mensuelles, fixez des budgets et économisez intelligemment pour vos projets futurs.",
+  "name": "Visuel Note",
+  "description": "Une application de prise de notes visuelle et collaborative, fonctionnant localement et hors-ligne.",
   "requestFramePermissions": [],
   "majorCapabilities": []
 }

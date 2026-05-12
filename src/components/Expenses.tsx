@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useFirebase } from './FirebaseProvider';
-import { db, handleFirestoreError, OperationType } from '../lib/firebase';
-import { collection, query, where, onSnapshot, addDoc, serverTimestamp, deleteDoc, doc, orderBy } from 'firebase/firestore';
 import { Expense, CATEGORIES, Category } from '../types';
+import { storage } from '../lib/storage';
 import { motion, AnimatePresence } from 'motion/react';
 import { Plus, Trash2, Calendar, Tag, CreditCard, Filter, Receipt } from 'lucide-react';
 import { formatCurrency, cn } from '../lib/utils';
@@ -10,7 +9,7 @@ import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 
 export default function Expenses() {
-  const { user, profile } = useFirebase();
+  const { profile } = useFirebase();
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [loading, setLoading] = useState(true);
   const [amount, setAmount] = useState('');
@@ -20,56 +19,36 @@ export default function Expenses() {
   const [isAdding, setIsAdding] = useState(false);
 
   useEffect(() => {
-    if (!user) return;
+    const saved = storage.getExpenses();
+    setExpenses(saved.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()));
+    setLoading(false);
+  }, []);
 
-    const path = `users/${user.uid}/expenses`;
-    const q = query(
-      collection(db, path),
-      orderBy('date', 'desc'),
-      orderBy('createdAt', 'desc')
-    );
-
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const docs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Expense));
-      setExpenses(docs);
-      setLoading(false);
-    }, (error) => {
-      handleFirestoreError(error, OperationType.LIST, path);
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
-  }, [user]);
-
-  const handleAddExpense = async (e: React.FormEvent) => {
+  const handleAddExpense = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) return;
+    const newExpense: Expense = {
+      id: Math.random().toString(36).substring(2, 11),
+      userId: 'local-user',
+      amount: Number(amount),
+      category,
+      description,
+      date,
+      createdAt: new Date().toISOString(),
+    };
 
-    try {
-      const path = `users/${user.uid}/expenses`;
-      await addDoc(collection(db, path), {
-        userId: user.uid,
-        amount: Number(amount),
-        category,
-        description,
-        date,
-        createdAt: serverTimestamp(),
-      });
-      setAmount('');
-      setDescription('');
-      setIsAdding(false);
-    } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, `users/${user.uid}/expenses`);
-    }
+    const updated = [newExpense, ...expenses].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    setExpenses(updated);
+    storage.setExpenses(updated);
+    
+    setAmount('');
+    setDescription('');
+    setIsAdding(false);
   };
 
-  const handleDelete = async (id: string) => {
-    if (!user) return;
-    try {
-      await deleteDoc(doc(db, `users/${user.uid}/expenses`, id));
-    } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, `users/${user.uid}/expenses/${id}`);
-    }
+  const handleDelete = (id: string) => {
+    const updated = expenses.filter(e => e.id !== id);
+    setExpenses(updated);
+    storage.setExpenses(updated);
   };
 
   return (

@@ -1,14 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { useFirebase } from './FirebaseProvider';
-import { db, handleFirestoreError, OperationType } from '../lib/firebase';
-import { collection, query, onSnapshot, addDoc, serverTimestamp, deleteDoc, doc, updateDoc, increment } from 'firebase/firestore';
 import { Project } from '../types';
+import { storage } from '../lib/storage';
 import { motion, AnimatePresence } from 'motion/react';
 import { Plus, Trash2, Target, TrendingUp, Wallet, CheckCircle2 } from 'lucide-react';
 import { formatCurrency, cn } from '../lib/utils';
 
 export default function Projects() {
-  const { user, profile } = useFirebase();
+  const { profile } = useFirebase();
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [name, setName] = useState('');
@@ -18,66 +17,49 @@ export default function Projects() {
   const [addAmount, setAddAmount] = useState<{ [key: string]: string }>({});
 
   useEffect(() => {
-    if (!user) return;
+    setProjects(storage.getProjects());
+    setLoading(false);
+  }, []);
 
-    const path = `users/${user.uid}/projects`;
-    const q = query(collection(db, path));
-
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const docs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Project));
-      setProjects(docs);
-      setLoading(false);
-    }, (error) => {
-      handleFirestoreError(error, OperationType.LIST, path);
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
-  }, [user]);
-
-  const handleCreateProject = async (e: React.FormEvent) => {
+  const handleCreateProject = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) return;
+    const newProject: Project = {
+      id: Math.random().toString(36).substring(2, 11),
+      userId: 'local-user',
+      name,
+      targetAmount: Number(target),
+      currentAmount: 0,
+      deadline,
+      createdAt: new Date().toISOString(),
+    };
 
-    try {
-      const path = `users/${user.uid}/projects`;
-      await addDoc(collection(db, path), {
-        userId: user.uid,
-        name,
-        targetAmount: Number(target),
-        currentAmount: 0,
-        deadline,
-        createdAt: serverTimestamp(),
-      });
-      setName('');
-      setTarget('');
-      setDeadline('');
-      setIsAdding(false);
-    } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, `users/${user.uid}/projects`);
-    }
+    const updated = [...projects, newProject];
+    setProjects(updated);
+    storage.setProjects(updated);
+    
+    setName('');
+    setTarget('');
+    setDeadline('');
+    setIsAdding(false);
   };
 
-  const handleAddSavings = async (projectId: string) => {
-    if (!user || !addAmount[projectId]) return;
-    try {
-      const docRef = doc(db, `users/${user.uid}/projects`, projectId);
-      await updateDoc(docRef, {
-        currentAmount: increment(Number(addAmount[projectId]))
-      });
-      setAddAmount({ ...addAmount, [projectId]: '' });
-    } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `users/${user.uid}/projects/${projectId}`);
-    }
+  const handleAddSavings = (projectId: string) => {
+    if (!addAmount[projectId]) return;
+    const amountToAdd = Number(addAmount[projectId]);
+    
+    const updated = projects.map(p => 
+      p.id === projectId ? { ...p, currentAmount: p.currentAmount + amountToAdd } : p
+    );
+    
+    setProjects(updated);
+    storage.setProjects(updated);
+    setAddAmount({ ...addAmount, [projectId]: '' });
   };
 
-  const handleDelete = async (id: string) => {
-    if (!user) return;
-    try {
-      await deleteDoc(doc(db, `users/${user.uid}/projects`, id));
-    } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, `users/${user.uid}/projects/${id}`);
-    }
+  const handleDelete = (id: string) => {
+    const updated = projects.filter(p => p.id !== id);
+    setProjects(updated);
+    storage.setProjects(updated);
   };
 
   return (

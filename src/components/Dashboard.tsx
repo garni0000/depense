@@ -1,10 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useFirebase } from './FirebaseProvider';
-import { db, handleFirestoreError, OperationType } from '../lib/firebase';
-import { collection, query, onSnapshot, orderBy, limit } from 'firebase/firestore';
-import { Expense, Project } from '../types';
+import { Expense, Project, AppNote } from '../types';
+import { storage } from '../lib/storage';
 import { motion } from 'motion/react';
-import { Wallet, PieChart, TrendingUp, AlertTriangle, ArrowRight } from 'lucide-react';
+import { Wallet, PieChart, TrendingUp, AlertTriangle, ArrowRight, FileText, Send, Plus } from 'lucide-react';
 import { formatCurrency, cn } from '../lib/utils';
 import { Link } from 'react-router-dom';
 import { PieChart as RePieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
@@ -16,43 +15,70 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [monthlyTotal, setMonthlyTotal] = useState(0);
   const [allExpenses, setAllExpenses] = useState<Expense[]>([]);
+  const [quickNote, setQuickNote] = useState('');
+  const [isSavingNote, setIsSavingNote] = useState(false);
+  const [showNoteSuccess, setShowNoteSuccess] = useState(false);
+
+  const [recentNotes, setRecentNotes] = useState<AppNote[]>([]);
 
   useEffect(() => {
-    if (!user) return;
+    // Load local data
+    const savedExpenses = storage.getExpenses();
+    const savedProjects = storage.getProjects();
+    const savedNotes = storage.getNotes();
 
-    const expPath = `users/${user.uid}/expenses`;
-    const expUnsubscribe = onSnapshot(query(collection(db, expPath), orderBy('date', 'desc'), limit(5)), (snapshot) => {
-      setExpenses(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Expense)));
-    });
+    setAllExpenses(savedExpenses);
+    setExpenses(savedExpenses.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, 5));
+    setProjects(savedProjects);
+    setRecentNotes(savedNotes.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()).slice(0, 3));
 
-    const fullExpUnsubscribe = onSnapshot(collection(db, expPath), (snapshot) => {
-      const allExps = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Expense));
-      const currentMonth = new Date().getMonth();
-      const currentYear = new Date().getFullYear();
+    const currentMonth = new Date().getMonth();
+    const currentYear = new Date().getFullYear();
+    
+    const monthlyTotal = savedExpenses
+      .filter(e => {
+        const d = new Date(e.date);
+        return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
+      })
+      .reduce((sum, e) => sum + e.amount, 0);
+    
+    setMonthlyTotal(monthlyTotal);
+    setLoading(false);
+  }, []);
+
+  const handleSaveQuickNote = async () => {
+    if (!quickNote.trim()) return;
+    setIsSavingNote(true);
+    try {
+      const savedNotes = storage.getNotes();
+      const newNote: AppNote = {
+        id: Math.random().toString(36).substring(2, 11),
+        userId: 'local-user',
+        title: 'Note Rapide',
+        content: quickNote,
+        type: 'note',
+        color: 'bleu',
+        emoji: '💡',
+        x: 100,
+        y: 100,
+        linkedNoteIds: [],
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
       
-      const monthlyTotal = allExps
-        .filter(e => {
-          const d = new Date(e.date);
-          return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
-        })
-        .reduce((sum, e) => sum + e.amount, 0);
+      const updatedNotes = [newNote, ...savedNotes];
+      storage.setNotes(updatedNotes);
+      setRecentNotes(updatedNotes.slice(0, 3));
       
-      setMonthlyTotal(monthlyTotal);
-      setAllExpenses(allExps);
-    });
-
-    const projPath = `users/${user.uid}/projects`;
-    const projUnsubscribe = onSnapshot(collection(db, projPath), (snapshot) => {
-      setProjects(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Project)));
-      setLoading(false);
-    });
-
-    return () => {
-      expUnsubscribe();
-      fullExpUnsubscribe();
-      projUnsubscribe();
-    };
-  }, [user]);
+      setQuickNote('');
+      setShowNoteSuccess(true);
+      setTimeout(() => setShowNoteSuccess(false), 3000);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setIsSavingNote(false);
+    }
+  };
 
   const budget = profile?.monthlyBudget || 0;
   const remaining = Math.max(budget - monthlyTotal, 0);
@@ -135,11 +161,11 @@ export default function Dashboard() {
         </motion.div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 md:gap-10">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Category Breakdown */}
-        <div className="ios-card p-8 md:p-10">
+        <div className="ios-card p-8 md:p-10 lg:col-span-1">
           <h3 className="text-xl font-bold text-slate-900 mb-8">Répartition</h3>
-          <div className="h-[250px] md:h-[300px] w-full">
+          <div className="h-[200px] w-full">
             {categoryData.length > 0 ? (
                <ResponsiveContainer width="100%" height="100%">
                <RePieChart>
@@ -147,8 +173,8 @@ export default function Dashboard() {
                    data={categoryData}
                    cx="50%"
                    cy="50%"
-                   innerRadius={70}
-                   outerRadius={100}
+                   innerRadius={60}
+                   outerRadius={90}
                    paddingAngle={8}
                    dataKey="value"
                    stroke="none"
@@ -172,15 +198,15 @@ export default function Dashboard() {
             ) : (
               <div className="h-full flex items-center justify-center flex-col text-slate-300">
                 <PieChart size={40} className="mb-4 opacity-20" />
-                <p className="text-sm italic">Aucune donnée ce mois-ci.</p>
+                <p className="text-sm italic">Aucune donnée.</p>
               </div>
             )}
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4 mt-8">
+          <div className="space-y-3 mt-8 max-h-[150px] overflow-y-auto pr-2 custom-scrollbar">
             {categoryData.map((data, index) => (
               <div key={data.name} className="flex items-center justify-between p-3 rounded-2xl bg-slate-50">
                 <div className="flex items-center gap-3">
-                  <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: COLORS[index % COLORS.length] }} />
+                  <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: COLORS[index % COLORS.length] }} />
                   <span className="text-xs text-slate-600 font-semibold truncate">{data.name}</span>
                 </div>
                 <span className="text-xs text-slate-900 font-bold">{formatCurrency(data.value, profile?.currency || 'EUR')}</span>
@@ -190,7 +216,7 @@ export default function Dashboard() {
         </div>
 
         {/* Recent Activity */}
-        <div className="ios-card p-8 md:p-10 flex flex-col h-full">
+        <div className="ios-card p-8 md:p-10 flex flex-col lg:col-span-1">
           <div className="flex items-center justify-between mb-8">
             <h3 className="text-xl font-bold text-slate-900">Activité</h3>
             <Link to="/expenses" className="w-8 h-8 rounded-full bg-slate-50 flex items-center justify-center text-slate-400 hover:text-blue-600 transition-colors">
@@ -213,25 +239,113 @@ export default function Dashboard() {
                 <p className="text-sm font-black text-slate-900 whitespace-nowrap">{formatCurrency(exp.amount, profile?.currency || 'EUR')}</p>
               </div>
             ))}
-            {expenses.length === 0 && (
-              <div className="flex-1 flex flex-col items-center justify-center py-10 opacity-30">
-                <PieChart size={32} />
-                <p className="text-sm mt-2 italic font-medium">Tout est calme ici.</p>
-              </div>
-            )}
           </div>
 
           {budgetUsage > 80 && (
             <div className="mt-8 bg-red-600 p-5 rounded-[24px] flex items-center justify-between text-white shadow-xl shadow-red-100">
               <div className="flex items-center gap-3">
                 <AlertTriangle size={20} className="shrink-0" />
-                <p className="text-xs font-bold leading-tight">Attention au budget !</p>
+                <p className="text-xs font-bold leading-tight">Alerte budget !</p>
               </div>
-              <p className="text-[10px] font-black bg-white/20 px-2 py-1 rounded-lg uppercase">Alerte</p>
+              <p className="text-[10px] font-black bg-white/20 px-2 py-1 rounded-lg uppercase">80%+</p>
             </div>
           )}
         </div>
+
+        {/* Bloc Note Scratchpad */}
+        <div className="ios-card p-8 md:p-10 flex flex-col lg:col-span-1">
+          <div className="flex items-center justify-between mb-8">
+            <h3 className="text-xl font-bold text-slate-900">Bloc Note</h3>
+            <div className={cn(
+              "px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all",
+              showNoteSuccess ? "bg-green-100 text-green-600" : "bg-slate-100 text-slate-400"
+            )}>
+              {showNoteSuccess ? 'Enregistré !' : 'Brouillon'}
+            </div>
+          </div>
+          
+          <div className="flex-1 flex flex-col group">
+            <textarea
+              value={quickNote}
+              onChange={(e) => setQuickNote(e.target.value)}
+              placeholder="J'ai une idée..."
+              className="flex-1 w-full bg-slate-50/50 rounded-3xl p-6 text-sm font-medium outline-none focus:ring-2 focus:ring-blue-100 transition-all resize-none placeholder:text-slate-300"
+            />
+            
+            <button
+              onClick={handleSaveQuickNote}
+              disabled={isSavingNote || !quickNote.trim()}
+              className="mt-4 w-full py-4 bg-slate-900 text-white rounded-2xl font-bold text-xs uppercase tracking-widest flex items-center justify-center gap-2 hover:bg-slate-800 transition-all disabled:opacity-50 disabled:cursor-not-allowed group-hover:shadow-lg group-hover:shadow-slate-200"
+            >
+              {isSavingNote ? (
+                <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+              ) : (
+                <>
+                  Enregistrer
+                  <Send size={14} />
+                </>
+              )}
+            </button>
+          </div>
+        </div>
       </div>
+
+      {/* Visual Notes Section */}
+      <section className="space-y-6">
+        <div className="flex items-center justify-between px-2">
+          <h3 className="text-2xl font-bold text-slate-900">Notes & Idées</h3>
+          <Link to="/notes" className="flex items-center gap-2 text-xs font-bold text-blue-600 uppercase tracking-widest hover:gap-3 transition-all">
+            Voir tout <ArrowRight size={14} />
+          </Link>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          {recentNotes.length === 0 ? (
+            <div className="sm:col-span-2 lg:col-span-4 bg-slate-50 border-2 border-dashed border-slate-100 rounded-[32px] p-12 text-center">
+              <p className="text-slate-400 font-medium italic">Commencez par créer une note visuelle.</p>
+            </div>
+          ) : (
+            recentNotes.map((note) => (
+              <motion.div
+                key={note.id}
+                whileHover={{ y: -4, scale: 1.02 }}
+                className={cn(
+                  "p-6 rounded-[32px] border-2 shadow-sm transition-all flex flex-col justify-between min-h-[160px]",
+                  note.color === 'bleu' ? 'bg-blue-50 border-blue-100' :
+                  note.color === 'vert' ? 'bg-green-50 border-green-100' :
+                  note.color === 'ambre' ? 'bg-amber-50 border-amber-100' :
+                  note.color === 'rose' ? 'bg-rose-50 border-rose-100' :
+                  note.color === 'violet' ? 'bg-purple-50 border-purple-100' :
+                  'bg-white border-slate-100'
+                )}
+              >
+                <div>
+                  <div className="flex items-center justify-between mb-4">
+                    <span className="text-xl">{note.emoji || '📝'}</span>
+                    <span className="text-[8px] font-black uppercase tracking-widest bg-white/50 px-2 py-1 rounded-lg">
+                      {note.type}
+                    </span>
+                  </div>
+                  <h4 className="font-bold text-slate-900 line-clamp-1">{note.title}</h4>
+                  {note.content && (
+                    <p className="text-[10px] text-slate-500 line-clamp-2 mt-2 font-medium leading-relaxed">
+                      {note.content}
+                    </p>
+                  )}
+                </div>
+              </motion.div>
+            ))
+          )}
+          <Link 
+            to="/notes"
+            className="hidden lg:flex ios-card border-2 border-dashed border-slate-200 bg-transparent p-6 items-center justify-center flex-col gap-3 text-slate-300 hover:text-blue-500 hover:border-blue-200 hover:bg-blue-50/10 transition-all rounded-[32px]"
+          >
+            <div className="p-3 bg-white rounded-2xl shadow-sm">
+              <Plus size={20} />
+            </div>
+            <span className="text-[10px] font-bold uppercase tracking-widest">Nouvelle Note</span>
+          </Link>
+        </div>
+      </section>
     </div>
   );
 }
